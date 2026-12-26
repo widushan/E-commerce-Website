@@ -48,14 +48,15 @@ const Cart = () => {
           cartData.map((item,index)=>{
 
             const productData = products.find((product) => product._id === item._id);
+            if (!productData) return null;
 
             return (
 
-              <div key={index} className='py-4 border-t border-b text-gray-700 grid grid-cols-[4fr_0.5fr_0.5fr] sm:grid-cols-[4fr_2fr_0.5fr] items-center gap-4'>
+              <div key={`${item._id}-${item.size}`} className='py-4 border-t border-b text-gray-700 grid grid-cols-[4fr_0.5fr_0.5fr] sm:grid-cols-[4fr_2fr_0.5fr] items-center gap-4'>
 
                 <div className='flex items-start gap-6'>
 
-                  <img src={productData.image[0]} className='w-16 sm:w-20' alt="" />
+                  <img src={productData.image?.[0]} className='w-16 sm:w-20' alt="" />
 
                   <div>
                     
@@ -70,7 +71,7 @@ const Cart = () => {
 
                 </div>
 
-                <input onChange={(e) => e.target.value === '' || e.target.value === '0' ? null : updateQuantity(item._id, item.size,Number(e.target.value)) } type="number" min={1} defaultValue={item.quantity} className='border max-w-10 sm:max-w-20 px-2 py-1' />
+                <input onChange={(e) => e.target.value === '' || Number(e.target.value) <= 0 ? null : updateQuantity(item._id, item.size, Number(e.target.value)) } type="number" min={1} value={item.quantity} className='border max-w-10 sm:max-w-20 px-2 py-1' />
 
                 <img onClick={() => updateQuantity(item._id, item.size,0)} src={assets.bin_icon} className='w-4 mr-4 sm:w-5 cursor-pointer' alt="" />
                 
@@ -85,7 +86,7 @@ const Cart = () => {
         <div className='w-full sm:w-[450px]'>
           <CartTotal />
           <div className='w-full text-end'>
-            <button onClick={() => navigate('/placeorder')} className='bg-black text-white my-8 px-8 py-3 text-sm active:bg-gray-700'>CHECKOUT</button>
+            <button onClick={() => cartData.length > 0 && navigate('/placeorder')} disabled={cartData.length === 0} className='bg-black text-white my-8 px-8 py-3 text-sm active:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed'>CHECKOUT</button>
           </div>
         </div>
       </div>

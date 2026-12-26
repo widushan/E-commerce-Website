@@ -14,18 +14,18 @@ const Product = () => {
   const [image,setImage] = useState('');
   const [size,setSize] = useState('');
 
-  const fetchProductData = async () => {
-    products.map((item)=>{
-      if(item._id === productId){
-        setProductData(item)
-        setImage(item.image[0])
-        return null;
-      }
-    })
+  const fetchProductData = () => {
+    const found = products.find((item) => item._id === productId);
+    if (found) {
+      setProductData(found);
+      setImage(found.image?.[0] || '');
+      setSize('');
+    }
   }
 
   useEffect(()=>{
     fetchProductData();
+    window.scrollTo(0, 0);
   },[productId, products])
 
 

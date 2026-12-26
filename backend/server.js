@@ -22,8 +22,16 @@ app.use(cors());
 
 // DB Connection Middleware for Serverless
 app.use(async (req, res, next) => {
-    await connectDB();
-    next();
+    try {
+        await connectDB();
+        next();
+    } catch (error) {
+        console.error("MongoDB connection error:", error.message);
+        res.status(503).json({
+            success: false,
+            message: "Database connection failed. Please check MongoDB configuration and network.",
+        });
+    }
 });
 
 // api endpoints
@@ -37,6 +45,7 @@ app.get('/', (req, res) => {
 })
 
 if (process.env.NODE_ENV !== 'production') {
+    connectDB().catch((err) => console.error("Initial DB connection failed:", err.message));
     app.listen(port, () =>
         console.log('Server Started on PORT :' + port))
 }

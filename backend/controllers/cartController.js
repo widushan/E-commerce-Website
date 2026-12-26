@@ -8,7 +8,10 @@ const addToCart = async (req,res) => {
 
         const { userId, itemId, size } = req.body
         const userData = await userModel.findById(userId)
-        let cartData = await userData.cartData;
+        if (!userData) {
+            return res.json({ success: false, message: "User not found" })
+        }
+        let cartData = userData.cartData || {};
 
         if (cartData[itemId]) {
             if (cartData[itemId][size]){
@@ -46,14 +49,22 @@ const updateCart = async (req,res) => {
     try {
         const { userId, itemId, size, quantity } = req.body
         const userData = await userModel.findById(userId)
-        let cartData = await userData.cartData;
+        if (!userData) {
+            return res.json({ success: false, message: "User not found" })
+        }
+        let cartData = userData.cartData || {};
 
-        if (quantity === 0) {
-            delete cartData[itemId][size];
-            if (Object.keys(cartData[itemId]).length === 0) {
-                delete cartData[itemId];
+        if (quantity <= 0) {
+            if (cartData[itemId]) {
+                delete cartData[itemId][size];
+                if (Object.keys(cartData[itemId]).length === 0) {
+                    delete cartData[itemId];
+                }
             }
         } else {
+            if (!cartData[itemId]) {
+                cartData[itemId] = {};
+            }
             cartData[itemId][size] = quantity;
         }
 
@@ -79,7 +90,10 @@ const getUserCart = async (req,res) => {
     try {
         const {userId} = req.body
         const userData = await userModel.findById(userId)
-        let cartData = await userData.cartData;
+        if (!userData) {
+            return res.json({ success: false, message: "User not found" })
+        }
+        let cartData = userData.cartData || {};
         res.json({
             success: true, cartData
         })

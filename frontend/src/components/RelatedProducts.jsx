@@ -16,7 +16,7 @@ const RelatedProducts = ({category,subcategory}) => {
             productsCopy = productsCopy.filter((item) => item.category === category && item.subCategory === subcategory);
             setRelated(productsCopy.slice(0,5));
         }
-    }, [products])
+    }, [products, category, subcategory])
 
   return (
 

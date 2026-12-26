@@ -21,10 +21,21 @@ const Add = ({token}) => {
   const [subCategory , setSubCategory] = useState('Topwear');
   const [sizes , setSizes] = useState([]);
   const [bestseller , setBestseller] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const onSubmitHandler = async (e) => {
     
     e.preventDefault();
+    if (!image1 && !image2 && !image3 && !image4) {
+      toast.error('Please upload at least one image');
+      return;
+    }
+    if (sizes.length === 0) {
+      toast.error('Please select at least one size');
+      return;
+    }
+
+    setLoading(true);
     try {
       const formData = new FormData();
       formData.append("name",name)
@@ -62,7 +73,9 @@ const Add = ({token}) => {
 
     } catch (error) {
       console.log(error)
-      toast.error(error.message)
+      toast.error(error.response?.data?.message || error.message)
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -110,7 +123,7 @@ const Add = ({token}) => {
         
         <div>
           <p className='mb-2'>Product Category</p>
-          <select onChange={(e)=>setCategory(e.target.value)} className='w-full px-3 py-2'>
+          <select value={category} onChange={(e)=>setCategory(e.target.value)} className='w-full px-3 py-2'>
             <option value="Men">Men</option>
             <option value="Women">Women</option>
             <option value="Kids">Kids</option>
@@ -119,7 +132,7 @@ const Add = ({token}) => {
 
         <div>
           <p className='mb-2'>Product Subcategory</p>
-          <select onChange={(e)=>setSubCategory(e.target.value)} className='w-full px-3 py-2'>
+          <select value={subCategory} onChange={(e)=>setSubCategory(e.target.value)} className='w-full px-3 py-2'>
             <option value="Topwear">Topwear</option>
             <option value="Bottomwear">Bottomwear</option>
             <option value="Winterwear">Winterwear</option>
@@ -128,7 +141,7 @@ const Add = ({token}) => {
 
         <div>
           <p className='mb-2'>Product Price</p>
-          <input onChange={(e)=>setPrice(e.target.value)} value={price} className='w-full px-3 py-2 sm:w-[120px]' type="Number" placeholder='Type Price here' />
+          <input onChange={(e)=>setPrice(e.target.value)} value={price} className='w-full px-3 py-2 sm:w-[120px]' type="number" min="1" placeholder='Type Price here' required />
         </div>
 
       </div>
@@ -159,7 +172,7 @@ const Add = ({token}) => {
         <label className='cursor-pointer' htmlFor="bestseller">Add To Bestseller</label>
       </div>
 
-      <button type='submit' className='w-28 py-3 mt-4 bg-black text-white'>ADD</button>
+      <button type='submit' disabled={loading} className='w-28 py-3 mt-4 bg-black text-white disabled:opacity-50'>{loading ? 'ADDING...' : 'ADD'}</button>
 
     </form>
 

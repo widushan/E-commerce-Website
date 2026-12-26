@@ -42,15 +42,22 @@ const ShopContextProvider = (props) => {
 
         if (token) {
             try {
-                await axios.post(backendUrl + '/api/cart/add', 
+                const response = await axios.post(backendUrl + '/api/cart/add', 
                     {itemId,size}, {headers:{token}} )
-                toast.success('Product added to cart successfully!');
+                if (response.data.success) {
+                    toast.success('Product added to cart successfully!');
+                } else {
+                    toast.error(response.data.message || 'Failed to add product to cart');
+                    setCartItems(cartItems);
+                }
             } catch (error) {
                 console.log(error)
-                toast.error('Failed to add product to cart')
+                toast.error(error.response?.data?.message || 'Failed to add product to cart')
                 // Revert the local cart state if backend fails
                 setCartItems(cartItems);
             }
+        } else {
+            toast.success('Product added to cart!');
         }
     }
 
@@ -98,16 +105,21 @@ const ShopContextProvider = (props) => {
 
         if (token){
             try {
-                await axios.post(backendUrl + '/api/cart/update', 
+                const response = await axios.post(backendUrl + '/api/cart/update', 
                     {itemId,size,quantity}, {headers:{token}} )
-                if (quantity === 0) {
-                    toast.success('Product removed from cart successfully!');
+                if (response.data.success) {
+                    if (quantity === 0) {
+                        toast.success('Product removed from cart successfully!');
+                    } else {
+                        toast.success('Product quantity updated successfully!');
+                    }
                 } else {
-                    toast.success('Product quantity updated successfully!');
+                    toast.error(response.data.message || 'Failed to update product quantity');
+                    setCartItems(cartItems);
                 }
             } catch (error) {
                 console.log(error)
-                toast.error('Failed to update product quantity')
+                toast.error(error.response?.data?.message || 'Failed to update product quantity')
                 // Revert the local cart state if backend fails
                 setCartItems(cartItems);
             }
@@ -173,7 +185,7 @@ const ShopContextProvider = (props) => {
             } 
         } catch (error) {
             console.log(error)
-            toast.error(error.message)
+            toast.error(error.response?.data?.message || error.message)
         }
     }
 

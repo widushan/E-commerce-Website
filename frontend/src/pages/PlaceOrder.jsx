@@ -35,6 +35,12 @@ const PlaceOrder = () => {
 
   const onSubmitHandler = async (event) => {
     event.preventDefault();
+
+    if (!token) {
+      toast.error('Please login to place an order');
+      navigate('/login');
+      return;
+    }
     
     try {
       let orderItems = []
@@ -49,6 +55,11 @@ const PlaceOrder = () => {
             }
           }
         }
+      }
+
+      if (orderItems.length === 0) {
+        toast.error('Your cart is empty');
+        return;
       }
       
 
@@ -89,7 +100,7 @@ const PlaceOrder = () => {
 
     } catch (error) {
       console.log("Order error:", error);
-      toast.error(error.message)
+      toast.error(error.response?.data?.message || error.message)
     }
   }
   

@@ -34,7 +34,7 @@ const Collection = () => {
     }
   }
 
-  const applyFilter = () => {
+  const applyFilterAndSort = () => {
     let productsCopy = products.slice();
 
     if (showSearch && search.length > 0) {
@@ -47,32 +47,19 @@ const Collection = () => {
     if (subCategory.length > 0) {
       productsCopy = productsCopy.filter((item) => subCategory.includes(item.subCategory));
     }
+
+    if (sortType === 'low-high') {
+      productsCopy.sort((a, b) => a.price - b.price);
+    } else if (sortType === 'high-low') {
+      productsCopy.sort((a, b) => b.price - a.price);
+    }
+
     setFilterProducts(productsCopy);
   }
 
-  const sortProduct = () => {
-    let fpCopy = filterProducts.slice();
-
-    switch (sortType){
-      case 'low-high':
-        setFilterProducts(fpCopy.sort((a,b)=>(a.price-b.price)));
-        break;
-      case 'high-low':
-        setFilterProducts(fpCopy.sort((a,b)=>(b.price-a.price)));
-        break;
-      default:
-        applyFilter();
-        break;
-    }
-  }
-
   useEffect(() => {
-    applyFilter();
-  }, [category,subCategory,search,showSearch,products]);
-
-  useEffect(() => {
-    sortProduct();
-  }, [sortType]);
+    applyFilterAndSort();
+  }, [category, subCategory, search, showSearch, products, sortType]);
 
 
 
@@ -133,9 +120,9 @@ const Collection = () => {
 
           {/*Product Sort*/}
           <select onChange={(e)=>setSortType(e.target.value)} className='border-2 border-gray-300 text-sm px-2'>
-            <option value="relavent">Sort by: Relavent</option>
+            <option value="relavent">Sort by: Relevant</option>
             <option value="low-high">Sort by: Low to High</option>
-            <option value="high-low">Sort by: High to Lowgh</option>
+            <option value="high-low">Sort by: High to Low</option>
           </select>
         </div>
 

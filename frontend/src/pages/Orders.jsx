@@ -42,7 +42,7 @@ const Orders = () => {
     loadOrderData()
   },[token])
 
-  if (loading || !products || products.length === 0) {
+  if (loading) {
     return <div className='border-t pt-16'><Title text1={'MY'} text2={'ORDERS'} /><div>Loading orders...</div></div>;
   }
 
@@ -59,14 +59,17 @@ const Orders = () => {
         {
           orderData.map((item,index)=>{
             const product = products.find(p => p._id === item._id);
+            const itemImage = product?.image?.[0] || item.image?.[0] || '';
+            const itemName = product?.name || item.name || 'Product unavailable';
+            const itemPrice = product?.price ?? item.price ?? '-';
             return (
               <div key={index} className="py-4 border-t border-b text-gray-700 flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-white">
                 <div className="flex items-start gap-6 text-sm">
-                  <img src={product && product.image ? product.image[0] : ''} className="w-16 sm:w-20 rounded-md object-cover" alt="" />
+                  <img src={itemImage} className="w-16 sm:w-20 rounded-md object-cover" alt="" />
                   <div>
-                    <p className="sm:text-base font-medium">{product ? product.name : 'Product unavailable'}</p>
+                    <p className="sm:text-base font-medium">{itemName}</p>
                     <div className="flex items-center gap-3 mt-1 text-base text-gray-700">
-                      <p>{currency} {product ? product.price : '-'}</p>
+                      <p>{currency} {itemPrice}</p>
                       <p>Quantity: {item.quantity}</p>
                       <p>Size: {item.size}</p>
                     </div>

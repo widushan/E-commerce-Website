@@ -19,14 +19,14 @@ const List = ({token}) => {
       }
     } catch (error) {
       console.log(error)
-      toast.error(error.message)
+      toast.error(error.response?.data?.message || error.message)
     }
   }
 
 
   const removeProduct = async (id) => {
     try {
-      const response = await axios.post(backendUrl + '/api/product/remove/', {id} , {headers:{token}})
+      const response = await axios.post(backendUrl + '/api/product/remove', {id} , {headers:{token}})
       if (response.data.success){
         toast.success(response.data.message)
         await fetchList();
@@ -35,7 +35,7 @@ const List = ({token}) => {
       }
     } catch (error) {
       console.log(error)
-      toast.error(error.message)
+      toast.error(error.response?.data?.message || error.message)
     }
   }
 
@@ -65,7 +65,7 @@ const List = ({token}) => {
         {/*Product List*/}
         {list.map((item,index) => (
           <div className='grid grid-cols-[1fr_3fr_1fr] md:grid-cols-[1fr_3fr_1fr_1fr_1fr] items-center py-1 px-2 border text-sm' key={index}>
-            <img src={item.image[0]} alt="" className='w-12 h-12 object-cover' />
+            <img src={item.image?.[0]} alt="" className='w-12 h-12 object-cover' />
             <p>{item.name}</p>
             <p>{item.category}</p>
             <p>{currency}{item.price}</p>

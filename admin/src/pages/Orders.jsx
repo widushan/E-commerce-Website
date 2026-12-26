@@ -23,7 +23,7 @@ const Orders = ({token}) => {
         toast.error(response.data.message)
       }
     } catch (error) {
-      toast.error(error.message)
+      toast.error(error.response?.data?.message || error.message)
     }
   }
 
@@ -33,10 +33,12 @@ const Orders = ({token}) => {
       const response = await axios.post(backendUrl + '/api/order/status' , {orderId, status:event.target.value}, {headers:{token}})
       if (response.data.success) {
         await fetchAllOrders()
+      } else {
+        toast.error(response.data.message)
       }
     } catch (error) {
         console.log(error)
-        toast.error(response.data.message)
+        toast.error(error.response?.data?.message || error.message)
     }
   }
 
