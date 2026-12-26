@@ -10,9 +10,11 @@ import Login from './pages/Login'
 import PlaceOrder from './pages/PlaceOrder'
 import Orders from './pages/Orders'
 import Verify from './pages/Verify'
+import Wishlist from './pages/Wishlist'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
 import SearchBar from './components/SearchBar'
+import ProductImageModal from './components/ProductImageModal'
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 
@@ -35,8 +37,10 @@ const App = () => {
           <Route path='/placeorder' element={<PlaceOrder />} />
           <Route path='/orders' element={<Orders />} />
           <Route path='/verify' element={<Verify />} />
+          <Route path='/wishlist' element={<Wishlist />} />
       </Routes>
 
+      <ProductImageModal />
       <Footer />
 
     </div>

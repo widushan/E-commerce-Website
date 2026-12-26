@@ -10,7 +10,7 @@ const Navbar = () => {
 
     const[visible,setVisible] = useState(false);
 
-    const{setShowSearch, getCartCount, navigate, token, setToken, setCartItems} = useContext(ShopContext);
+    const{setShowSearch, getCartCount, getWishlistCount, navigate, token, setToken, setCartItems} = useContext(ShopContext);
 
     const logout = () => {
         navigate('/login')
@@ -63,6 +63,13 @@ const Navbar = () => {
                     </div>
                 </div>}
             </div>
+
+            <Link to='/wishlist' className='relative' title='Wishlist'>
+                <svg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' strokeWidth={1.8} stroke='currentColor' className='w-5 h-5 text-gray-800 cursor-pointer'>
+                    <path strokeLinecap='round' strokeLinejoin='round' d='M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z' />
+                </svg>
+                <p><span className='absolute right-[-5px] bottom-[-5px] w-4 text-center leading-4 bg-black text-white aspect-square rounded-full text-[8px]'>{getWishlistCount()}</span></p>
+            </Link>
 
             <Link to='/cart' className='relative'>
                 <img src={assets.cart_icon} className='w-5 min-w-5 cursor-pointer' alt="" />

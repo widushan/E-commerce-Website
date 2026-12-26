@@ -59,7 +59,41 @@ const ShopContextProvider = (props) => {
     const [cartItems, setCartItems] = useState({});
     const [products, setProducts] = useState([]);
     const [token, setToken] = useState(localStorage.getItem('token') || '');
+    const [wishlist, setWishlist] = useState(() => {
+        try {
+            const saved = localStorage.getItem('wishlist');
+            const parsed = saved ? JSON.parse(saved) : [];
+            return Array.isArray(parsed) ? parsed : [];
+        } catch {
+            return [];
+        }
+    });
+    const [quickViewProduct, setQuickViewProduct] = useState(null);
     const navigate = useNavigate();
+
+    useEffect(() => {
+        try {
+            localStorage.setItem('wishlist', JSON.stringify(wishlist));
+        } catch {
+            // ignore storage errors
+        }
+    }, [wishlist]);
+
+    const toggleWishlist = (productId) => {
+        if (!productId) return;
+        setWishlist((prev) => {
+            const exists = prev.includes(productId);
+            if (exists) {
+                toast.info('Removed from wishlist');
+                return prev.filter((id) => id !== productId);
+            }
+            toast.success('Added to wishlist');
+            return [...prev, productId];
+        });
+    };
+
+    const isInWishlist = (productId) => wishlist.includes(productId);
+    const getWishlistCount = () => wishlist.filter((id) => products.some((p) => p._id === id)).length;
 
     const addToCart = async (itemId, size, color = '') => {
         const product = products.find((p) => p._id === itemId);
@@ -288,6 +322,8 @@ const ShopContextProvider = (props) => {
         getCartAmount,
         getProductsData,
         makeVariantKey, parseVariantKey, getVariantInfo, isColorWiseProduct, getColorImages,
+        wishlist, toggleWishlist, isInWishlist, getWishlistCount,
+        quickViewProduct, setQuickViewProduct,
         navigate,
         backendUrl,
         setToken, token, logout

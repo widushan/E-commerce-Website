@@ -191,6 +191,152 @@ const addProduct = async (req,res) => {
     }
 }
 
+// Helper: resolve an array of image slot descriptors (kept URLs or "__NEW__:<fieldname>" uploads)
+const resolveImageSlots = async (slots, filesList) => {
+    const resolved = [];
+    for (const slot of slots) {
+        if (!slot) continue;
+        if (typeof slot === "string" && slot.startsWith("__NEW__:")) {
+            const fieldName = slot.slice("__NEW__:".length);
+            const file = filesList.find((f) => f.fieldname === fieldName);
+            if (file) {
+                const uploaded = await cloudinary.uploader.upload(file.path, { resource_type: 'image' });
+                resolved.push(uploaded.secure_url);
+            }
+        } else if (typeof slot === "string" && slot.trim() !== "") {
+            resolved.push(slot.trim());
+        }
+    }
+    return resolved;
+};
+
+// func for Full Product Update (name, description, category, subCategory, bestseller, images, colors, sizes, prices, stock)
+const updateProduct = async (req, res) => {
+    try {
+        const {
+            id,
+            name,
+            description,
+            price,
+            category,
+            subCategory,
+            variants,
+            hasColors,
+            colorGroupsMeta,
+            imageSlots,
+            bestseller
+        } = req.body;
+
+        if (!id) {
+            return res.json({ success: false, message: "Product ID is required" });
+        }
+
+        const existing = await productModel.findById(id);
+        if (!existing) {
+            return res.json({ success: false, message: "Product not found" });
+        }
+
+        if (!name || !String(name).trim()) {
+            return res.json({ success: false, message: "Product name is required" });
+        }
+        if (!description || !String(description).trim()) {
+            return res.json({ success: false, message: "Product description is required" });
+        }
+
+        const isColorWise = hasColors === "true" || hasColors === true;
+        const filesList = Array.isArray(req.files)
+            ? req.files
+            : Object.values(req.files || {}).flat();
+
+        let parsedVariants = [];
+        try {
+            parsedVariants = typeof variants === "string" ? JSON.parse(variants) : variants;
+        } catch {
+            return res.json({ success: false, message: "Invalid variants format" });
+        }
+
+        const variantResult = normalizeVariants(parsedVariants, isColorWise);
+        if (variantResult.error) {
+            return res.json({ success: false, message: variantResult.error });
+        }
+
+        let productColors = [];
+        let productImages = [];
+
+        if (isColorWise) {
+            let parsedMeta = [];
+            try {
+                parsedMeta = typeof colorGroupsMeta === "string" ? JSON.parse(colorGroupsMeta) : (colorGroupsMeta || []);
+            } catch {
+                return res.json({ success: false, message: "Invalid color groups metadata" });
+            }
+
+            if (!Array.isArray(parsedMeta) || parsedMeta.length === 0) {
+                return res.json({ success: false, message: "At least one color is required" });
+            }
+
+            for (let i = 0; i < parsedMeta.length; i++) {
+                const grp = parsedMeta[i];
+                const colorName = String(grp.color || "").trim();
+                const colorHex = String(grp.colorHex || "#000000").trim();
+                const slots = Array.isArray(grp.imageSlots) ? grp.imageSlots : [];
+
+                const urls = await resolveImageSlots(slots, filesList);
+                if (urls.length === 0) {
+                    return res.json({
+                        success: false,
+                        message: `Please keep or upload at least one image for color "${colorName || `#${i + 1}`}"`
+                    });
+                }
+
+                productColors.push({
+                    name: colorName,
+                    hex: colorHex,
+                    images: urls,
+                });
+            }
+
+            productImages = productColors.flatMap((c) => c.images);
+        } else {
+            let parsedSlots = [];
+            try {
+                parsedSlots = typeof imageSlots === "string" ? JSON.parse(imageSlots) : (imageSlots || []);
+            } catch {
+                return res.json({ success: false, message: "Invalid image slots format" });
+            }
+
+            productImages = await resolveImageSlots(parsedSlots, filesList);
+            if (productImages.length === 0) {
+                return res.json({ success: false, message: "Please keep or upload at least one product image" });
+            }
+            productColors = [];
+        }
+
+        const updated = await productModel.findByIdAndUpdate(
+            id,
+            {
+                name: String(name).trim(),
+                description: String(description).trim(),
+                price: variantResult.minPrice || Number(price),
+                category: category || existing.category,
+                subCategory: subCategory || existing.subCategory,
+                bestseller: bestseller === "true" || bestseller === true,
+                sizes: variantResult.uniqueSizes,
+                hasColors: isColorWise,
+                colors: productColors,
+                variants: variantResult.normalized,
+                image: productImages,
+            },
+            { new: true }
+        );
+
+        res.json({ success: true, message: "Product Updated Successfully", product: updated });
+    } catch (error) {
+        console.log(error);
+        res.json({ success: false, message: error.message });
+    }
+};
+
 // func for Update Product Variants (stock, prices, colors, sizes)
 const updateProductVariants = async (req, res) => {
     try {
@@ -284,4 +430,4 @@ const singleProduct = async (req,res) => {
 
 
 
-export { addProduct, listProducts, removeProduct, singleProduct, updateProductVariants }
+export { addProduct, listProducts, removeProduct, singleProduct, updateProduct, updateProductVariants }
