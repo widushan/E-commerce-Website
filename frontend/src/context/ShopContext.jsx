@@ -1,11 +1,53 @@
-import React, { createContext, use, useEffect, useState } from 'react';
+import React, { createContext, useEffect, useState } from 'react';
 import { toast } from 'react-toastify';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 
-
-
 export const ShopContext = createContext();
+
+export const makeVariantKey = (color, size) => {
+    const cleanColor = (color || '').trim();
+    return cleanColor ? `${cleanColor}::${size}` : size;
+};
+
+export const parseVariantKey = (key = '') => {
+    const str = String(key);
+    if (str.includes('::')) {
+        const [color, ...rest] = str.split('::');
+        return { color, size: rest.join('::') };
+    }
+    return { color: '', size: str };
+};
+
+export const isColorWiseProduct = (product) => {
+    if (!product) return false;
+    if (typeof product.hasColors === 'boolean') return product.hasColors;
+    return Array.isArray(product.variants) && product.variants.some((v) => v.color && v.color.trim() !== '');
+};
+
+export const getColorImages = (product, colorName) => {
+    if (!product) return [];
+    if (colorName && Array.isArray(product.colors)) {
+        const matched = product.colors.find((c) => c.name === colorName);
+        if (matched && Array.isArray(matched.images) && matched.images.length > 0) {
+            return matched.images;
+        }
+    }
+    return Array.isArray(product.image) ? product.image : [];
+};
+
+export const getVariantInfo = (product, variantKey) => {
+    if (!product || !Array.isArray(product.variants) || product.variants.length === 0) {
+        return null;
+    }
+    const { color, size } = parseVariantKey(variantKey);
+    if (color) {
+        return product.variants.find((v) => v.color === color && v.size === size) || null;
+    }
+    return product.variants.find((v) => (!v.color || v.color === '') && v.size === size)
+        || product.variants.find((v) => v.size === size)
+        || null;
+};
 
 const ShopContextProvider = (props) => {
 
@@ -16,34 +58,61 @@ const ShopContextProvider = (props) => {
     const [showSearch, setShowSearch] = useState(false);
     const [cartItems, setCartItems] = useState({});
     const [products, setProducts] = useState([]);
-    const [token,setToken] = useState(localStorage.getItem('token') || '');
+    const [token, setToken] = useState(localStorage.getItem('token') || '');
     const navigate = useNavigate();
 
+    const addToCart = async (itemId, size, color = '') => {
+        const product = products.find((p) => p._id === itemId);
+        const hasVariants = Array.isArray(product?.variants) && product.variants.length > 0;
+        const hasColors = isColorWiseProduct(product);
 
-    const addToCart = async(itemId,size) => {
+        if (hasColors && !color) {
+            toast.error('Please select a Color');
+            return;
+        }
 
-        if (!size){
+        if (!size) {
             toast.error('Please select a Size');
             return;
         }
 
-        let  cartData = structuredClone(cartItems);
-        if(cartData[itemId]){
-            if(cartData[itemId][size]){
-                cartData[itemId][size] += 1;
-            }else{
-                cartData[itemId][size] = 1;
+        const variantKey = hasColors ? makeVariantKey(color, size) : size;
+        const currentQty = cartItems[itemId]?.[variantKey] || 0;
+        const nextQty = currentQty + 1;
+
+        if (hasVariants) {
+            const variant = getVariantInfo(product, variantKey);
+            if (!variant) {
+                toast.error('Selected option is not available');
+                return;
             }
-        }else{
+            if (variant.stock <= 0) {
+                toast.error('This size is currently out of stock');
+                return;
+            }
+            if (nextQty > variant.stock) {
+                const label = variant.color ? `${variant.color} - ${variant.size}` : `Size ${variant.size}`;
+                toast.error(`Only ${variant.stock} item(s) available in stock for ${label}`);
+                return;
+            }
+        }
+
+        const cartData = structuredClone(cartItems);
+        if (cartData[itemId]) {
+            cartData[itemId][variantKey] = nextQty;
+        } else {
             cartData[itemId] = {};
-            cartData[itemId][size] = 1;
+            cartData[itemId][variantKey] = 1;
         }
         setCartItems(cartData);
 
         if (token) {
             try {
-                const response = await axios.post(backendUrl + '/api/cart/add', 
-                    {itemId,size}, {headers:{token}} )
+                const response = await axios.post(
+                    backendUrl + '/api/cart/add',
+                    { itemId, size: variantKey },
+                    { headers: { token } }
+                );
                 if (response.data.success) {
                     toast.success('Product added to cart successfully!');
                 } else {
@@ -51,45 +120,52 @@ const ShopContextProvider = (props) => {
                     setCartItems(cartItems);
                 }
             } catch (error) {
-                console.log(error)
-                toast.error(error.response?.data?.message || 'Failed to add product to cart')
-                // Revert the local cart state if backend fails
+                console.log(error);
+                toast.error(error.response?.data?.message || 'Failed to add product to cart');
                 setCartItems(cartItems);
             }
         } else {
             toast.success('Product added to cart!');
         }
-    }
-
-
+    };
 
     const getCartCount = () => {
         let totalCount = 0;
         if (!cartItems || typeof cartItems !== 'object') return totalCount;
-        
-        for(const items in cartItems){
-            if (cartItems[items] && typeof cartItems[items] === 'object'){
-                for(const item in cartItems[items]){
+
+        for (const items in cartItems) {
+            if (cartItems[items] && typeof cartItems[items] === 'object') {
+                for (const item in cartItems[items]) {
                     try {
                         if (cartItems[items][item] > 0) {
                             totalCount += cartItems[items][item];
                         }
                     } catch (error) {
-                        console.log('Error calculating cart count:', error)
+                        console.log('Error calculating cart count:', error);
                     }
                 }
             }
         }
         return totalCount;
-    }
+    };
 
-    const updateQuantity = async(itemId,size,quantity) => {
+    const updateQuantity = async (itemId, variantKey, quantity) => {
+        const product = products.find((p) => p._id === itemId);
 
-        let  cartData = structuredClone(cartItems);
-        
-        if (quantity === 0) {
-            if (cartData[itemId] && cartData[itemId][size]) {
-                delete cartData[itemId][size];
+        if (quantity > 0 && Array.isArray(product?.variants) && product.variants.length > 0) {
+            const variant = getVariantInfo(product, variantKey);
+            if (variant && quantity > variant.stock) {
+                const label = variant.color ? `${variant.color} - ${variant.size}` : `Size ${variant.size}`;
+                toast.error(`Only ${variant.stock} item(s) available in stock for ${label}`);
+                return;
+            }
+        }
+
+        const cartData = structuredClone(cartItems);
+
+        if (quantity <= 0) {
+            if (cartData[itemId] && cartData[itemId][variantKey] !== undefined) {
+                delete cartData[itemId][variantKey];
                 if (Object.keys(cartData[itemId]).length === 0) {
                     delete cartData[itemId];
                 }
@@ -98,15 +174,18 @@ const ShopContextProvider = (props) => {
             if (!cartData[itemId]) {
                 cartData[itemId] = {};
             }
-            cartData[itemId][size] = quantity;
+            cartData[itemId][variantKey] = quantity;
         }
-        
-        setCartItems(cartData)
 
-        if (token){
+        setCartItems(cartData);
+
+        if (token) {
             try {
-                const response = await axios.post(backendUrl + '/api/cart/update', 
-                    {itemId,size,quantity}, {headers:{token}} )
+                const response = await axios.post(
+                    backendUrl + '/api/cart/update',
+                    { itemId, size: variantKey, quantity },
+                    { headers: { token } }
+                );
                 if (response.data.success) {
                     if (quantity === 0) {
                         toast.success('Product removed from cart successfully!');
@@ -118,89 +197,87 @@ const ShopContextProvider = (props) => {
                     setCartItems(cartItems);
                 }
             } catch (error) {
-                console.log(error)
-                toast.error(error.response?.data?.message || 'Failed to update product quantity')
-                // Revert the local cart state if backend fails
+                console.log(error);
+                toast.error(error.response?.data?.message || 'Failed to update product quantity');
                 setCartItems(cartItems);
             }
         }
-    }
+    };
 
     const getCartAmount = () => {
         let totalAmount = 0;
         if (!cartItems || typeof cartItems !== 'object') return totalAmount;
-        
+
         for (const items in cartItems) {
-            let itemInfo = products.find(product => product._id === items);
-            if (cartItems[items] && typeof cartItems[items] === 'object'){
-                for (const item in cartItems[items]) {
+            const itemInfo = products.find((product) => product._id === items);
+            if (!itemInfo) continue;
+
+            if (cartItems[items] && typeof cartItems[items] === 'object') {
+                for (const variantKey in cartItems[items]) {
                     try {
-                        if (cartItems[items][item] > 0 && itemInfo && itemInfo.price) {
-                            totalAmount += (itemInfo.price * cartItems[items][item]);
+                        const qty = cartItems[items][variantKey];
+                        if (qty > 0) {
+                            const variant = getVariantInfo(itemInfo, variantKey);
+                            const unitPrice = variant ? variant.price : itemInfo.price;
+                            if (unitPrice) {
+                                totalAmount += unitPrice * qty;
+                            }
                         }
                     } catch (error) {
-                        console.log('Error calculating cart amount:', error)
+                        console.log('Error calculating cart amount:', error);
                     }
                 }
             }
         }
         return totalAmount;
-    }
-
+    };
 
     const getProductsData = async () => {
         try {
-            console.log('Fetching products from:', backendUrl + '/api/product/list')
-            const response = await axios.get(backendUrl + '/api/product/list')
-            console.log('Response:', response.data)
-            if (response.data.success){
-                setProducts(response.data.products)
-                console.log('Products set:', response.data.products)
+            const response = await axios.get(backendUrl + '/api/product/list');
+            if (response.data.success) {
+                setProducts(response.data.products);
             } else {
-                toast.error(response.data.message)
+                toast.error(response.data.message);
             }
-            
         } catch (error) {
-            console.log('Error fetching products:', error)
-            toast.error(error.response?.data?.message || error.message || 'Failed to fetch products')
+            console.log('Error fetching products:', error);
+            toast.error(error.response?.data?.message || error.message || 'Failed to fetch products');
         }
-    }
+    };
 
     const logout = () => {
-        setToken('')
-        localStorage.removeItem('token')
-        toast.success('Logged out successfully!')
-        navigate('/')
-    } 
+        setToken('');
+        localStorage.removeItem('token');
+        toast.success('Logged out successfully!');
+        navigate('/');
+    };
 
-
-    // cart data stay safe when page refreshing
-    const getUserCart = async (token) => {
+    const getUserCart = async (activeToken) => {
         try {
-            const response = await axios.post(backendUrl + '/api/cart/get',{}, {headers:{token}})
-            if (response.data.success){
-                setCartItems(response.data.cartData || {})
+            const response = await axios.post(backendUrl + '/api/cart/get', {}, { headers: { token: activeToken } });
+            if (response.data.success) {
+                setCartItems(response.data.cartData || {});
             } else {
-                toast.error(response.data.message)
-            } 
+                toast.error(response.data.message);
+            }
         } catch (error) {
-            console.log(error)
-            toast.error(error.response?.data?.message || error.message)
+            console.log(error);
+            toast.error(error.response?.data?.message || error.message);
         }
-    }
+    };
 
-    useEffect(()=>{
-        getProductsData()
-    },[])
+    useEffect(() => {
+        getProductsData();
+    }, []);
 
-    useEffect(()=>{
-        if (token){
-            getUserCart(token)
-        } else if (localStorage.getItem('token')){
-            setToken(localStorage.getItem('token'))
+    useEffect(() => {
+        if (token) {
+            getUserCart(token);
+        } else if (localStorage.getItem('token')) {
+            setToken(localStorage.getItem('token'));
         }
-    },[token])
-
+    }, [token]);
 
     const value = {
         products, currency, delivery_fee,
@@ -209,18 +286,18 @@ const ShopContextProvider = (props) => {
         cartItems, setCartItems, addToCart,
         getCartCount, updateQuantity,
         getCartAmount,
+        getProductsData,
+        makeVariantKey, parseVariantKey, getVariantInfo, isColorWiseProduct, getColorImages,
         navigate,
         backendUrl,
         setToken, token, logout
-    }
+    };
 
     return (
         <ShopContext.Provider value={value}>
             {props.children}
         </ShopContext.Provider>
-    )
-}
+    );
+};
 
 export default ShopContextProvider;
-
-

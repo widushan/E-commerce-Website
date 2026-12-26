@@ -12,7 +12,7 @@ const PlaceOrder = () => {
 
   const [method,setMethod] = useState('cod');
 
-  const {navigate, backendUrl, token, cartItems, setCartItems, getCartAmount, delivery_fee, products} = useContext(ShopContext);
+  const { navigate, backendUrl, token, cartItems, setCartItems, getCartAmount, delivery_fee, products, getProductsData, parseVariantKey, getVariantInfo, getColorImages } = useContext(ShopContext);
 
   const [formData, setFormData] = useState({
     firstName: '',
@@ -44,14 +44,22 @@ const PlaceOrder = () => {
     
     try {
       let orderItems = []
-      for(const items in cartItems) { 
-        for(const item in cartItems[items]){ 
-          if ( cartItems [items ] [item] > 0 ) { 
-            const itemInfo = structuredClone(products.find (product => product._id === items))
-            if (itemInfo) { 
-              itemInfo.size = item
-              itemInfo.quantity = cartItems[items][item]
-              orderItems.push(itemInfo)
+      for (const itemId in cartItems) {
+        for (const variantKey in cartItems[itemId]) {
+          if (cartItems[itemId][variantKey] > 0) {
+            const matchedProduct = products.find((product) => product._id === itemId);
+            if (matchedProduct) {
+              const itemInfo = structuredClone(matchedProduct);
+              const { color, size } = parseVariantKey(variantKey);
+              const variant = getVariantInfo(matchedProduct, variantKey);
+
+              itemInfo.color = variant ? variant.color : color;
+              itemInfo.colorHex = variant ? variant.colorHex : '';
+              itemInfo.image = getColorImages(matchedProduct, itemInfo.color);
+              itemInfo.size = size;
+              itemInfo.price = variant ? variant.price : matchedProduct.price;
+              itemInfo.quantity = cartItems[itemId][variantKey];
+              orderItems.push(itemInfo);
             }
           }
         }
@@ -61,39 +69,39 @@ const PlaceOrder = () => {
         toast.error('Your cart is empty');
         return;
       }
-      
 
       let orderData = {
         address: formData,
         items: orderItems,
         amount: getCartAmount() + delivery_fee,
       }
-      
 
       switch (method) {
         // API Calls for COD Method
-        case 'cod':
-          const response = await axios.post(backendUrl + '/api/order/place', orderData,{headers:{token}});
-          console.log("Order response:", response.data);
-          
+        case 'cod': {
+          const response = await axios.post(backendUrl + '/api/order/place', orderData, { headers: { token } });
           if (response.data.success) {
-            setCartItems({})
-            navigate('/orders')
+            setCartItems({});
+            await getProductsData();
+            toast.success(response.data.message);
+            navigate('/orders');
           } else {
-            toast.error(response.data.message)
+            toast.error(response.data.message);
+            await getProductsData();
           }
           break;
-        case 'visamaster':
-          // Original logic: create order before payment, use orderId in Stripe session URLs
-          const responseVisaMaster = await axios.post(backendUrl + '/api/order/visamaster', orderData, {headers:{token}})
+        }
+        case 'visamaster': {
+          const responseVisaMaster = await axios.post(backendUrl + '/api/order/visamaster', orderData, { headers: { token } });
           if (responseVisaMaster.data.success) {
-            const {session_url} = responseVisaMaster.data
-            window.location.replace(session_url)
+            const { session_url } = responseVisaMaster.data;
+            window.location.replace(session_url);
           } else {
-            toast.error(responseVisaMaster.data.message)
+            toast.error(responseVisaMaster.data.message);
+            await getProductsData();
           }
-          
           break;
+        }
         default:
           break;
       }

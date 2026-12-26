@@ -9,7 +9,7 @@ import { toast } from 'react-toastify'
 
 const Verify = () => {
 
-    const { navigate, token, setCartItems, backendUrl } = useContext(ShopContext);
+    const { navigate, token, setCartItems, backendUrl, getProductsData } = useContext(ShopContext);
     const [searchParams, setSearchParams] = useSearchParams();
 
     const success = searchParams.get('success');
@@ -21,6 +21,7 @@ const Verify = () => {
                 return null
             }
             const response = await axios.post(backendUrl + '/api/order/verifyVisamaster', {success, orderId}, {headers:{token}})
+            await getProductsData();
             if (response.data.success) {
                 setCartItems({})
                 navigate('/orders')
@@ -29,7 +30,7 @@ const Verify = () => {
             }
         } catch (error) {
             console.log(error)
-            toast.error(error.message)
+            toast.error(error.response?.data?.message || error.message)
         }
     }
 
