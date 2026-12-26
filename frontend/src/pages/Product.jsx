@@ -129,26 +129,26 @@ const Product = () => {
     <div className='border-t-2 pt-10 transition-opacity ease-in duration-500 opacity-100'>
 
       {/* Product Details */}
-      <div className='flex gap-12 sm:gap-12 flex-col sm:flex-row'>
+      <div className='flex gap-8 lg:gap-12 flex-col sm:flex-row items-start'>
 
         {/* Product Images */}
-        <div className='flex-1 flex flex-col-reverse gap-3 sm:flex-row'>
-          <div className='flex sm:flex-col overflow-x-auto sm:overflow-y-scroll justify-between sm:justify-normal sm:w-[18.7%] w-full'>
+        <div className='w-full sm:w-auto flex flex-col-reverse sm:flex-row gap-3 flex-shrink-0'>
+          <div className='flex sm:flex-col gap-2.5 overflow-x-auto sm:overflow-y-auto sm:max-h-[480px] sm:w-20 w-full'>
             {galleryImages.map((item, index) => (
               <img
                 onClick={() => setImage(item)}
                 src={item}
                 key={index}
-                className={`w-[24%] sm:w-full sm:mb-3 flex-shrink-0 cursor-pointer border ${
-                  image === item ? 'border-orange-500' : 'border-transparent'
+                className={`w-16 h-20 sm:w-20 sm:h-24 object-cover rounded flex-shrink-0 cursor-pointer border-2 transition ${
+                  image === item ? 'border-orange-500' : 'border-gray-200 hover:border-gray-400'
                 }`}
                 alt=""
               />
             ))}
           </div>
 
-          <div className='w-full sm:w-[80%]'>
-            <img src={image || galleryImages[0] || ''} className='w-full h-auto' alt="" />
+          <div className='w-full sm:w-[360px] md:w-[390px] lg:w-[420px] aspect-[4/5] max-h-[500px] bg-gray-50 rounded overflow-hidden border border-gray-100'>
+            <img src={image || galleryImages[0] || ''} className='w-full h-full object-cover' alt="" />
           </div>
         </div>
 
