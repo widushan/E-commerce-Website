@@ -1,5 +1,5 @@
 import React, { useContext, useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useLocation, useParams } from 'react-router-dom'
 import { assets } from '../assets/assets'
 import { ShopContext } from '../context/ShopContext'
 import RelatedProducts from '../components/RelatedProducts'
@@ -7,11 +7,14 @@ import RelatedProducts from '../components/RelatedProducts'
 const Product = () => {
 
   const { productId } = useParams();
+  const location = useLocation();
+  const initialColorFromCard = location.state?.selectedColor || '';
   const { products, currency, addToCart, isColorWiseProduct, getColorImages } = useContext(ShopContext);
   const [productData, setProductData] = useState(null);
   const [image, setImage] = useState('');
-  const [selectedColor, setSelectedColor] = useState('');
+  const [selectedColor, setSelectedColor] = useState(initialColorFromCard);
   const [size, setSize] = useState('');
+  const [quantity, setQuantity] = useState(1);
 
   useEffect(() => {
     const found = products.find((item) => item._id === productId);
@@ -23,6 +26,7 @@ const Product = () => {
         const uniqueColors = [...new Set(found.variants.map((v) => v.color).filter(Boolean))];
         setSelectedColor((prevColor) => {
           if (prevColor && uniqueColors.includes(prevColor)) return prevColor;
+          if (initialColorFromCard && uniqueColors.includes(initialColorFromCard)) return initialColorFromCard;
           const inStockVariant = found.variants.find((v) => v.color && v.stock > 0);
           return inStockVariant ? inStockVariant.color : (uniqueColors[0] || '');
         });
@@ -30,14 +34,20 @@ const Product = () => {
         setSelectedColor('');
       }
     }
-  }, [productId, products]);
+  }, [productId, products, initialColorFromCard]);
 
-  // Reset size & scroll on product navigation
+  // Reset size, quantity & scroll on product navigation
   useEffect(() => {
     setSize('');
-    setSelectedColor('');
+    setSelectedColor(initialColorFromCard);
+    setQuantity(1);
     window.scrollTo(0, 0);
-  }, [productId]);
+  }, [productId, initialColorFromCard]);
+
+  // Reset quantity to 1 whenever selected size or color changes
+  useEffect(() => {
+    setQuantity(1);
+  }, [size, selectedColor]);
 
   // Keep main gallery image synced whenever product or selected color changes
   useEffect(() => {
@@ -144,6 +154,13 @@ const Product = () => {
 
         {/* Product Details */}
         <div className='flex-1'>
+          {/* Category & Subcategory above Product Name */}
+          <div className='flex items-center gap-2 text-xs uppercase tracking-wider text-gray-500'>
+            <span>{productData.category}</span>
+            <span>/</span>
+            <span className='text-gray-700 font-medium'>{productData.subCategory}</span>
+          </div>
+
           <h1 className='font-medium text-2xl mt-2'>{productData.name}</h1>
 
           <div className='flex items-center gap-1 mt-2'>
@@ -261,8 +278,53 @@ const Product = () => {
             )}
           </div>
 
+          {/* Quantity Stepper (shown once a size is selected and in stock) */}
+          {size && !isOutOfStock && (
+            <div className='flex items-center gap-4 mb-6'>
+              <p className='text-sm font-medium text-gray-700'>Quantity</p>
+              <div className='inline-flex items-center border border-gray-300 rounded overflow-hidden'>
+                <button
+                  type='button'
+                  onClick={() => setQuantity((prev) => Math.max(1, prev - 1))}
+                  disabled={quantity <= 1}
+                  className='w-9 h-9 flex items-center justify-center bg-gray-50 hover:bg-gray-100 text-lg font-medium text-gray-800 disabled:opacity-40 disabled:cursor-not-allowed'
+                  aria-label='Decrease quantity'
+                >
+                  −
+                </button>
+                <span className='w-12 h-9 flex items-center justify-center text-sm font-semibold text-gray-900 bg-white border-x border-gray-300 select-none'>
+                  {quantity}
+                </span>
+                <button
+                  type='button'
+                  onClick={() =>
+                    setQuantity((prev) =>
+                      selectedVariant ? Math.min(selectedVariant.stock, prev + 1) : prev + 1
+                    )
+                  }
+                  disabled={Boolean(selectedVariant && quantity >= selectedVariant.stock)}
+                  className='w-9 h-9 flex items-center justify-center bg-gray-50 hover:bg-gray-100 text-lg font-medium text-gray-800 disabled:opacity-40 disabled:cursor-not-allowed'
+                  aria-label='Increase quantity'
+                >
+                  +
+                </button>
+              </div>
+              {selectedVariant && (
+                <span className='text-xs text-gray-500'>Max: {selectedVariant.stock}</span>
+              )}
+            </div>
+          )}
+
           <button
-            onClick={() => addToCart(productData._id, size, hasColorVariants ? selectedColor : '')}
+            onClick={async () => {
+              const ok = await addToCart(
+                productData._id,
+                size,
+                hasColorVariants ? selectedColor : '',
+                quantity
+              );
+              if (ok) setQuantity(1);
+            }}
             disabled={isOutOfStock}
             className='bg-black text-white px-8 py-3 text-sm active:bg-gray-700 disabled:bg-gray-400 disabled:cursor-not-allowed'
           >

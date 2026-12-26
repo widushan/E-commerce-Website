@@ -25,7 +25,12 @@ const findProductVariant = (product, variantKey) => {
 const addToCart = async (req,res) => {
     try {
 
-        const { userId, itemId, size } = req.body
+        const { userId, itemId, size, quantity = 1 } = req.body
+        const qtyToAdd = Number(quantity);
+        if (!Number.isInteger(qtyToAdd) || qtyToAdd <= 0) {
+            return res.json({ success: false, message: "Invalid quantity" });
+        }
+
         const userData = await userModel.findById(userId)
         if (!userData) {
             return res.json({ success: false, message: "User not found" })
@@ -38,7 +43,7 @@ const addToCart = async (req,res) => {
 
         let cartData = userData.cartData || {};
         const currentQty = cartData[itemId]?.[size] || 0;
-        const nextQty = currentQty + 1;
+        const nextQty = currentQty + qtyToAdd;
 
         if (Array.isArray(product.variants) && product.variants.length > 0) {
             const variant = findProductVariant(product, size);
@@ -62,7 +67,7 @@ const addToCart = async (req,res) => {
         }
         else {
             cartData[itemId] = {};
-            cartData[itemId][size] = 1;
+            cartData[itemId][size] = qtyToAdd;
         }
 
         await userModel.findByIdAndUpdate(userId, {cartData})

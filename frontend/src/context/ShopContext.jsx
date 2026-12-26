@@ -95,39 +95,40 @@ const ShopContextProvider = (props) => {
     const isInWishlist = (productId) => wishlist.includes(productId);
     const getWishlistCount = () => wishlist.filter((id) => products.some((p) => p._id === id)).length;
 
-    const addToCart = async (itemId, size, color = '') => {
+    const addToCart = async (itemId, size, color = '', quantity = 1) => {
         const product = products.find((p) => p._id === itemId);
         const hasVariants = Array.isArray(product?.variants) && product.variants.length > 0;
         const hasColors = isColorWiseProduct(product);
+        const qtyToAdd = Math.max(1, Math.floor(Number(quantity) || 1));
 
         if (hasColors && !color) {
             toast.error('Please select a Color');
-            return;
+            return false;
         }
 
         if (!size) {
             toast.error('Please select a Size');
-            return;
+            return false;
         }
 
         const variantKey = hasColors ? makeVariantKey(color, size) : size;
         const currentQty = cartItems[itemId]?.[variantKey] || 0;
-        const nextQty = currentQty + 1;
+        const nextQty = currentQty + qtyToAdd;
 
         if (hasVariants) {
             const variant = getVariantInfo(product, variantKey);
             if (!variant) {
                 toast.error('Selected option is not available');
-                return;
+                return false;
             }
             if (variant.stock <= 0) {
                 toast.error('This size is currently out of stock');
-                return;
+                return false;
             }
             if (nextQty > variant.stock) {
                 const label = variant.color ? `${variant.color} - ${variant.size}` : `Size ${variant.size}`;
                 toast.error(`Only ${variant.stock} item(s) available in stock for ${label}`);
-                return;
+                return false;
             }
         }
 
@@ -136,7 +137,7 @@ const ShopContextProvider = (props) => {
             cartData[itemId][variantKey] = nextQty;
         } else {
             cartData[itemId] = {};
-            cartData[itemId][variantKey] = 1;
+            cartData[itemId][variantKey] = qtyToAdd;
         }
         setCartItems(cartData);
 
@@ -144,22 +145,26 @@ const ShopContextProvider = (props) => {
             try {
                 const response = await axios.post(
                     backendUrl + '/api/cart/add',
-                    { itemId, size: variantKey },
+                    { itemId, size: variantKey, quantity: qtyToAdd },
                     { headers: { token } }
                 );
                 if (response.data.success) {
                     toast.success('Product added to cart successfully!');
+                    return true;
                 } else {
                     toast.error(response.data.message || 'Failed to add product to cart');
                     setCartItems(cartItems);
+                    return false;
                 }
             } catch (error) {
                 console.log(error);
                 toast.error(error.response?.data?.message || 'Failed to add product to cart');
                 setCartItems(cartItems);
+                return false;
             }
         } else {
             toast.success('Product added to cart!');
+            return true;
         }
     };
 

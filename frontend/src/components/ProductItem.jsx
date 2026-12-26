@@ -1,19 +1,22 @@
-import React, { useContext } from 'react'
+import React, { useContext, useEffect, useState } from 'react'
 import { ShopContext } from '../context/ShopContext'
 import { Link } from 'react-router-dom'
 
 const ProductItem = ({ id, image, name, price, variants }) => {
 
-  const { currency, products, toggleWishlist, isInWishlist, setQuickViewProduct } = useContext(ShopContext);
+  const {
+    currency,
+    products,
+    toggleWishlist,
+    isInWishlist,
+    setQuickViewProduct,
+    getColorImages
+  } = useContext(ShopContext);
 
   const fullProduct = products.find((p) => p._id === id) || { _id: id, image, name, price, variants };
   const activeVariants = variants || fullProduct.variants;
 
   const hasVariants = Array.isArray(activeVariants) && activeVariants.length > 0;
-  const prices = hasVariants ? activeVariants.map((v) => Number(v.price)).filter((p) => !Number.isNaN(p)) : [];
-  const minPrice = prices.length > 0 ? Math.min(...prices) : price;
-  const maxPrice = prices.length > 0 ? Math.max(...prices) : price;
-  const totalStock = hasVariants ? activeVariants.reduce((sum, v) => sum + (Number(v.stock) || 0), 0) : null;
   const uniqueColors = hasVariants
     ? Array.from(
         new Map(
@@ -24,7 +27,36 @@ const ProductItem = ({ id, image, name, price, variants }) => {
       )
     : [];
 
-  const imagesArr = Array.isArray(image) ? image : [];
+  const [selectedColor, setSelectedColor] = useState(uniqueColors[0]?.[0] || '');
+
+  useEffect(() => {
+    if (uniqueColors.length > 0) {
+      const names = uniqueColors.map(([c]) => c);
+      if (!selectedColor || !names.includes(selectedColor)) {
+        setSelectedColor(names[0]);
+      }
+    } else if (selectedColor !== '') {
+      setSelectedColor('');
+    }
+  }, [id, uniqueColors.length]);
+
+  const prices = hasVariants
+    ? (selectedColor
+        ? activeVariants.filter((v) => v.color === selectedColor)
+        : activeVariants
+      )
+        .map((v) => Number(v.price))
+        .filter((p) => !Number.isNaN(p))
+    : [];
+  const minPrice = prices.length > 0 ? Math.min(...prices) : price;
+  const maxPrice = prices.length > 0 ? Math.max(...prices) : price;
+  const totalStock = hasVariants ? activeVariants.reduce((sum, v) => sum + (Number(v.stock) || 0), 0) : null;
+
+  // Use images for the currently active color dot (falling back to product images)
+  const imagesArr = selectedColor
+    ? getColorImages(fullProduct, selectedColor)
+    : (Array.isArray(image) ? image : []);
+
   const primaryImage = imagesArr[0] || '';
   const secondaryImage = imagesArr.length > 1 ? imagesArr[1] : null;
   const wishlisted = isInWishlist(id);
@@ -41,10 +73,20 @@ const ProductItem = ({ id, image, name, price, variants }) => {
     setQuickViewProduct(fullProduct);
   };
 
+  const handleColorDotClick = (e, colorName) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setSelectedColor(colorName);
+  };
+
   return (
-    <Link className='group text-gray-700 cursor-pointer block' to={`/product/${id}`}>
-      <div className='overflow-hidden relative bg-gray-100'>
-        {/* Primary Image */}
+    <Link
+      className='text-gray-700 cursor-pointer block'
+      to={`/product/${id}`}
+      state={selectedColor ? { selectedColor } : undefined}
+    >
+      <div className='group overflow-hidden relative bg-gray-100'>
+        {/* Primary Image (1st image of selected color or product) */}
         <img
           className={`w-full h-auto object-cover transition-all duration-500 ease-in-out ${
             secondaryImage
@@ -55,7 +97,7 @@ const ProductItem = ({ id, image, name, price, variants }) => {
           alt={name || ''}
         />
 
-        {/* Secondary Hover Image (crossfade when a 2nd image exists) */}
+        {/* Secondary Hover Image (2nd image of selected color or product) */}
         {secondaryImage && (
           <img
             className='absolute inset-0 w-full h-full object-cover opacity-0 group-hover:opacity-100 group-hover:scale-105 transition-all duration-500 ease-in-out'
@@ -116,15 +158,25 @@ const ProductItem = ({ id, image, name, price, variants }) => {
           {minPrice === maxPrice ? `${currency} ${minPrice}` : `${currency} ${minPrice} - ${maxPrice}`}
         </p>
         {uniqueColors.length > 0 && (
-          <div className='flex items-center gap-1'>
-            {uniqueColors.slice(0, 5).map(([colorName, hex]) => (
-              <span
-                key={colorName}
-                title={colorName}
-                className='w-3 h-3 rounded-full border border-gray-300 inline-block'
-                style={{ backgroundColor: hex }}
-              />
-            ))}
+          <div className='flex items-center gap-1.5'>
+            {uniqueColors.slice(0, 6).map(([colorName, hex]) => {
+              const isSelected = selectedColor === colorName;
+              return (
+                <button
+                  key={colorName}
+                  type='button'
+                  title={colorName}
+                  aria-label={`Select color ${colorName}`}
+                  onClick={(e) => handleColorDotClick(e, colorName)}
+                  className={`w-4 h-4 rounded-full border transition-transform ${
+                    isSelected
+                      ? 'ring-2 ring-offset-1 ring-gray-800 border-gray-400 scale-110'
+                      : 'border-gray-300 hover:scale-110'
+                  }`}
+                  style={{ backgroundColor: hex }}
+                />
+              );
+            })}
           </div>
         )}
       </div>

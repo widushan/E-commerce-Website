@@ -83,18 +83,29 @@ const Cart = () => {
                 </div>
               </div>
 
-              <input
-                onChange={(e) => {
-                  const val = Number(e.target.value);
-                  if (!e.target.value || val <= 0) return;
-                  updateQuantity(item._id, item.variantKey, val);
-                }}
-                type="number"
-                min={1}
-                max={maxStock}
-                value={item.quantity}
-                className='border max-w-14 sm:max-w-20 px-2 py-1'
-              />
+              <div className='inline-flex items-center border border-gray-300 rounded overflow-hidden w-fit'>
+                <button
+                  type='button'
+                  onClick={() => item.quantity > 1 && updateQuantity(item._id, item.variantKey, item.quantity - 1)}
+                  disabled={item.quantity <= 1}
+                  className='w-8 h-8 flex items-center justify-center bg-gray-50 hover:bg-gray-100 text-base font-medium text-gray-800 disabled:opacity-40 disabled:cursor-not-allowed'
+                  aria-label='Decrease cart quantity'
+                >
+                  −
+                </button>
+                <span className='w-10 h-8 flex items-center justify-center text-sm font-medium text-gray-900 bg-white border-x border-gray-300 select-none'>
+                  {item.quantity}
+                </span>
+                <button
+                  type='button'
+                  onClick={() => updateQuantity(item._id, item.variantKey, item.quantity + 1)}
+                  disabled={maxStock !== undefined && item.quantity >= maxStock}
+                  className='w-8 h-8 flex items-center justify-center bg-gray-50 hover:bg-gray-100 text-base font-medium text-gray-800 disabled:opacity-40 disabled:cursor-not-allowed'
+                  aria-label='Increase cart quantity'
+                >
+                  +
+                </button>
+              </div>
 
               <img
                 onClick={() => updateQuantity(item._id, item.variantKey, 0)}
